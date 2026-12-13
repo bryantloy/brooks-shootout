@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>World Cup shootout</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-title" content="Brooks FC">
+<meta name="application-name" content="Brooks FC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#E9EFEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1713" media="(prefers-color-scheme: dark)">
 <meta name="claude:search" content="A World Cup penalty shootout soccer game played in the browser. You pick a club or national team, starting with Liverpool, with named kick takers and must win four shootouts against random opponents, from the round of 16 to the final. Swipe from the ball to shoot and tap the goal to dive and save. Clean, modern look with a striped pitch, a crowd in both teams’ colors and a goal drawn in perspective. Also called a penalty kick or football tournament mini game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -124,6 +135,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .codein{display:block;width:100%;font:inherit;font-size:44px;font-weight:850;letter-spacing:.3em;text-indent:.3em;text-align:center;padding:10px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);margin:0 0 12px;-webkit-user-select:text;user-select:text}
 .card p.status{text-align:center;margin:0 0 14px;min-height:1.45em;font-weight:600}
 .card p.status.err{color:#C0392B}
+.crest{display:flex;align-items:center;gap:12px;margin:-6px 0 14px}
+.crest img{width:62px;height:62px;flex:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.18))}
+.crest b{display:block;font-size:19px;font-weight:880;font-stretch:125%;letter-spacing:.02em;color:var(--ink);line-height:1.1}
+.crest span{display:block;font-size:14px;font-weight:650;color:var(--muted);margin-top:2px}
 button:focus-visible{outline:3px solid var(--you);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.toast{transition:opacity .15s}.toast,.toast.show{transform:none}}
 </style>
@@ -146,6 +161,7 @@ button:focus-visible{outline:3px solid var(--you);outline-offset:2px}
 
 <div class="sheet" id="menu">
   <div class="card">
+    <div class="crest"><img src="/badge.png" alt="Brooks FC badge"><div><b>BROOKS FC</b><span>Made by Brooks</span></div></div>
     <h1>World Cup shootout</h1>
     <p>Win four shootouts in a row, from the round of 16 to the final. Pick your team, swipe up from the ball to shoot, and tap the goal to dive and save.</p>
     <div class="label">Your team</div>
