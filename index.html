@@ -464,8 +464,8 @@ function playerShoot(){
   const dt=Math.max(b.t-s.t,30), len=Math.hypot(b.x-s.x,b.y-s.y);
   const gw=f*GW/CAMZ, vn=(len/dt)*1000/gw;
   const dist=P(0,BR,SPOT).y-P(0,0,0).y;
-  const Xt=(dx/(-dy))*dist*CAMZ/f;
-  const Yt=clamp((vn-2.0)*0.42,BR,6);
+  let Xt=(dx/(-dy))*dist*CAMZ/f;
+  let Yt=clamp((vn-2.0)*0.42,BR,6);
   const chord=Math.hypot(dx,dy);
   let dev=0;
   for(const p of pts){const c=((p.x-a.x)*dy-(p.y-a.y)*dx)/chord;if(Math.abs(c)>Math.abs(dev))dev=c;}
