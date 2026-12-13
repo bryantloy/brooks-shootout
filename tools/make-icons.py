@@ -11,7 +11,7 @@ def pent(cx, cy, R, rot):
 def poly(pts):
     return "M" + " L".join(f"{x:.2f},{y:.2f}" for x, y in pts) + " Z"
 
-def ball(cx, cy, r, ink="#14202A"):
+def ball(cx, cy, r, ink="#0B1D45"):
     p = 0.38*r
     cpts = pent(cx, cy, p, 0)
     s = []
@@ -60,29 +60,29 @@ def badge():
     bsvg, (bx, by, br) = ball(0, -34, 80)
     g = []
     g.append(f'<path d="{SHIELD}" fill="#0B1A4A" transform="translate(0,10)" opacity=".45"/>')  # drop shadow
-    g.append(f'<path d="{SHIELD}" fill="url(#shieldg)" stroke="#FFC629" stroke-width="16" stroke-linejoin="round"/>')
+    g.append(f'<path d="{SHIELD}" fill="url(#shieldg)" stroke="#FF7F1F" stroke-width="16" stroke-linejoin="round"/>')
     g.append(f'<path d="{SHIELD}" fill="none" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="4" transform="scale(.9) translate(0,-2)"/>')
     # vertical stripes inside shield
     g.append(f'<g clip-path="url(#shieldclip)" opacity=".16"><rect x="-150" y="-200" width="50" height="400" fill="#fff"/><rect x="-50" y="-200" width="50" height="400" fill="#fff" opacity="0"/><rect x="0" y="-200" width="50" height="400" fill="#fff"/><rect x="100" y="-200" width="50" height="400" fill="#fff"/></g>')
     for sx in (-56, 0, 56):
         sy = -146 if sx == 0 else -139
-        g.append(f'<path d="{star(sx, sy, 17 if sx==0 else 14)}" fill="#FFC629"/>')
+        g.append(f'<path d="{star(sx, sy, 17 if sx==0 else 14)}" fill="#FF8A26"/>')
     g.append(f'<circle cx="{bx}" cy="{by+6}" r="{br}" fill="#06123A" opacity=".35"/>')
     g.append(bsvg)
     # ribbon
     y0, h = 62, 64
-    g.append(f'<path d="M -196,{y0+14} L -150,{y0+14} L -150,{y0+h+14} L -196,{y0+h+14} L -176,{y0+14+h/2} Z" fill="#9E1B22"/>')
-    g.append(f'<path d="M 196,{y0+14} L 150,{y0+14} L 150,{y0+h+14} L 196,{y0+h+14} L 176,{y0+14+h/2} Z" fill="#9E1B22"/>')
-    g.append(f'<path d="M -150,{y0+h} L -134,{y0+h+14} L -134,{y0+h} Z M 150,{y0+h} L 134,{y0+h+14} L 134,{y0+h} Z" fill="#5E0E13"/>')
-    g.append(f'<rect x="-168" y="{y0}" width="336" height="{h}" rx="6" fill="url(#ribbong)" stroke="#FFC629" stroke-width="5"/>')
-    g.append(f'<text x="0" y="{y0+h/2+19}" text-anchor="middle" font-family="Inter Black" font-weight="900" font-size="54" letter-spacing="3" fill="#FFFFFF" stroke="#5E0E13" stroke-width="2" paint-order="stroke">BROOKS</text>')
-    g.append(f'<text x="2" y="{y0+h+40}" text-anchor="middle" font-family="Inter Black" font-weight="900" font-size="30" letter-spacing="2" fill="#FFC629">FC</text>')
+    g.append(f'<path d="M -196,{y0+14} L -150,{y0+14} L -150,{y0+h+14} L -196,{y0+h+14} L -176,{y0+14+h/2} Z" fill="#C25108"/>')
+    g.append(f'<path d="M 196,{y0+14} L 150,{y0+14} L 150,{y0+h+14} L 196,{y0+h+14} L 176,{y0+14+h/2} Z" fill="#C25108"/>')
+    g.append(f'<path d="M -150,{y0+h} L -134,{y0+h+14} L -134,{y0+h} Z M 150,{y0+h} L 134,{y0+h+14} L 134,{y0+h} Z" fill="#7A3100"/>')
+    g.append(f'<rect x="-168" y="{y0}" width="336" height="{h}" rx="6" fill="url(#ribbong)" stroke="#FFFFFF" stroke-width="5"/>')
+    g.append(f'<text x="0" y="{y0+h/2+19}" text-anchor="middle" font-family="Inter Black" font-weight="900" font-size="54" letter-spacing="3" fill="#FFFFFF" stroke="#8A3A00" stroke-width="2" paint-order="stroke">BROOKS</text>')
+    g.append(f'<text x="2" y="{y0+h+40}" text-anchor="middle" font-family="Inter Black" font-weight="900" font-size="30" letter-spacing="2" fill="#FF8A26">FC</text>')
     return "\n".join(g)
 
 DEFS = f'''<defs>
-<radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#2FA45E"/><stop offset="1" stop-color="#0D4424"/></radialGradient>
-<linearGradient id="shieldg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A72FF"/><stop offset="1" stop-color="#1A33A6"/></linearGradient>
-<linearGradient id="ribbong" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0444A"/><stop offset="1" stop-color="#C21F2A"/></linearGradient>
+<radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#1D4FB0"/><stop offset="1" stop-color="#081A45"/></radialGradient>
+<linearGradient id="shieldg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5AB4FF"/><stop offset="1" stop-color="#1F63D8"/></linearGradient>
+<linearGradient id="ribbong" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9330"/><stop offset="1" stop-color="#EE6A0C"/></linearGradient>
 <radialGradient id="ballg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".7" stop-color="#F1F3F5"/><stop offset="1" stop-color="#C9D0D8"/></radialGradient>
 <radialGradient id="ballshade" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></radialGradient>
 <clipPath id="ballclip"><circle cx="0" cy="-34" r="80"/></clipPath>
