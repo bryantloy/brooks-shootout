@@ -119,6 +119,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .btn.primary{background:var(--you);color:#fff}
 .btn.ghost{background:transparent;color:var(--ink);margin-top:8px}
 .record{font-size:14px!important;margin:14px 0 0!important;text-align:center}
+.btn.alt{background:var(--ink);color:var(--surface);margin-top:10px}
+.code{font-size:60px;font-weight:900;font-stretch:125%;letter-spacing:.2em;text-indent:.2em;text-align:center;margin:0 0 12px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.codein{display:block;width:100%;font:inherit;font-size:44px;font-weight:850;letter-spacing:.3em;text-indent:.3em;text-align:center;padding:10px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);margin:0 0 12px;-webkit-user-select:text;user-select:text}
+.card p.status{text-align:center;margin:0 0 14px;min-height:1.45em;font-weight:600}
+.card p.status.err{color:#C0392B}
 button:focus-visible{outline:3px solid var(--you);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.toast{transition:opacity .15s}.toast,.toast.show{transform:none}}
 </style>
@@ -156,6 +161,7 @@ button:focus-visible{outline:3px solid var(--you);outline-offset:2px}
       <button role="radio" data-d="hard" aria-checked="false">Hard</button>
     </div>
     <button class="btn primary" id="start">Start tournament</button>
+    <button class="btn alt" id="vsOpen">Play a friend</button>
     <p class="record" id="record" hidden></p>
   </div>
 </div>
@@ -168,6 +174,41 @@ button:focus-visible{outline:3px solid var(--you);outline-offset:2px}
     <div class="vsx">vs</div>
     <div class="team" id="introB"></div>
     <button class="btn primary" id="kick" style="margin-top:20px">Kick off</button>
+  </div>
+</div>
+
+<div class="sheet" id="vs" hidden>
+  <div class="card">
+    <h2>Play a friend</h2>
+    <div id="vsHome">
+      <p>You each play on your own phone. One of you makes a game, and the other joins it with the number.</p>
+      <div class="label">Your team</div>
+      <div class="team" id="vsTeam"></div>
+      <button class="btn primary" id="vsMake">Make a game</button>
+      <button class="btn alt" id="vsJoinOpen">Join a game</button>
+      <button class="btn ghost" id="vsBack">Back</button>
+    </div>
+    <div id="vsMade" hidden>
+      <p>On the other phone, tap Play a friend, then Join a game, and type this number.</p>
+      <div class="code" id="vsCode">----</div>
+      <p class="status" id="vsMadeStatus">Getting ready…</p>
+      <button class="btn ghost" id="vsCancel1">Cancel</button>
+    </div>
+    <div id="vsJoin" hidden>
+      <p>Type the number shown on the other phone.</p>
+      <input class="codein" id="vsCodeIn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="Game number">
+      <p class="status" id="vsJoinStatus"></p>
+      <button class="btn primary" id="vsJoinGo">Join</button>
+      <button class="btn ghost" id="vsCancel2">Back</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="lost" hidden>
+  <div class="card">
+    <h2 id="lostTitle">Lost connection</h2>
+    <p id="lostText"></p>
+    <button class="btn primary" id="lostOk">Back to menu</button>
   </div>
 </div>
 
@@ -266,13 +307,15 @@ const kicker=(t,i)=>kickerOf(t,i).name;
 const CONF={Club:'Club team',UEFA:'Europe',CONMEBOL:'South America',CONCACAF:'North and Central America',CAF:'Africa',AFC:'Asia',OFC:'Oceania'};
 const STAGES=['Round of 16','Quarter-final','Semi-final','Final'];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+let vs=null;
 let myTeam=TEAMS[0], opps=[], stageIdx=0, crowd=[], crowdJump=-1e9;
 function drawBracket(){
   const pool=TEAMS.filter(t=>t!==myTeam&&t.code!=='ALL').sort(()=>Math.random()-.5);
   opps=pool.slice(0,4); stageIdx=0;
 }
-const opp=()=>opps[stageIdx]||TEAMS[0];
+const opp=()=>(vs&&vs.opp)?vs.opp:(opps[stageIdx]||TEAMS[0]);
 function D(){
+  if(vs&&vs.opp) return {...DIFF.normal,aim:false,reach:0};
   const b=DIFF[diff], k=stageIdx;
   return {...b,guess:Math.min(.75,b.guess+k*0.04),cpuMiss:Math.max(.03,b.cpuMiss-k*0.02),cpuT:b.cpuT-k*0.02};
 }
@@ -348,13 +391,14 @@ function renderDots(el,arr){
 }
 function hud(){
   $('ys').textContent=cnt(score.y); $('cs').textContent=cnt(score.c);
-  $('yn').textContent=myTeam.code; $('cn').textContent=opp().code;
+  const same=vs&&vs.opp&&vs.opp.code===myTeam.code;
+  $('yn').textContent=same?'YOU':myTeam.code; $('cn').textContent=same?'FRIEND':opp().code;
   $('yk').style.background=kitBg(myTeam); $('ck').style.background=kitBg(opp());
   $('yd').setAttribute('aria-label',myTeam.name+' kicks'); $('cd').setAttribute('aria-label',opp().name+' kicks');
   renderDots($('yd'),score.y); renderDots($('cd'),score.c);
-  const r=score.c.length+1;
+  const r=(vs&&vs.opp&&!vsIAmFirst()?score.y:score.c).length+1;
   $('round').textContent=r>5?'Sudden death':`Round ${r} of 5`;
-  {const mine=(phase==='menu'||phase==='intro'||phase==='aim'||phase==='flight'||(shot&&shot.by==='you'&&phase==='after'));
+  {const mine=(phase==='menu'||phase==='intro'||phase==='aim'||phase==='flight'||phase==='vsHold'||(shot&&shot.by==='you'&&phase==='after'));
   if(phase==='menu'||phase==='intro') $('role').textContent='You’re shooting';
   else if(shot&&shot.name) $('role').textContent=mine?`${shot.name} shoots`:`Stop ${shot.name}!`;
   else $('role').textContent=mine?`${kicker(myTeam,score.y.length)} shoots`:`Stop ${kicker(opp(),score.c.length)}!`;}
@@ -380,6 +424,7 @@ function winner(){
 }
 function resetBall(){ball={X:0,Y:BR,Z:SPOT,spin:0};shot=null;phys=null;trail=null;}
 function nextTurn(){
+  if(vs&&vs.opp){vsNextTurn();return;}
   const w=winner();
   if(w){finish(w);return;}
   resetBall();
@@ -403,6 +448,7 @@ function startMatch(){
 function showIntro(){
   phase='intro'; hint(''); score={y:[],c:[]}; resetBall(); keeper=newKeeper('cpu'); buildCrowd(); hud();
   $('introStage').textContent=STAGES[stageIdx];
+  $('path').hidden=false; $('kick').hidden=false; $('kick').disabled=false; $('kick').textContent='Kick off';
   $('path').innerHTML=STAGES.map((n,i)=>`<li class="${i<stageIdx?'done':i===stageIdx?'now':''}">${n}</li>`).join('');
   $('introA').innerHTML=teamHTML(myTeam); $('introB').innerHTML=teamHTML(opp());
   ['menu','end'].forEach(id=>$(id).hidden=true); $('intro').hidden=false; $('kick').focus();
@@ -422,6 +468,7 @@ function finish(w){
   const yg=cnt(score.y),cg=cnt(score.c), sd=score.y.length>5?' after sudden death':'';
   const o=opp(), stage=STAGES[stageIdx];
   const r=loadRecord();
+  $('change').textContent='Change team or difficulty';
   if(w==='y'&&stageIdx<3){
     $('endTitle').textContent=`Through to the ${STAGES[stageIdx+1].toLowerCase()}`;
     $('endText').textContent=`${myTeam.name} beat ${o.name} ${yg}–${cg}${sd} in the ${stage.toLowerCase()}.`;
@@ -473,6 +520,12 @@ function playerShoot(){
   const T=clamp(1.0-vn*0.055,0.5,0.95);
   firstAim=false;
   if(D().aim){Xt=clamp(Xt,-3.3,3.3);Yt=clamp(Yt,BR,2.15);}
+  if(vs&&vs.opp){
+    const k=kicksDone();
+    launch('you',Xt,Yt,Cv,T);
+    vsSend('shot',{k,m:vs.match,Xt,Yt,C:Cv,T});
+    return;
+  }
   launch('you',Xt,Yt,Cv,T);
   // CPU keeper decides
   const d=D(), k=keeper;
@@ -514,10 +567,19 @@ function resolve(X,Y,pose){
   if(segDistPose(pose,X,Y)<BODY+BR+extra) return 'saved';
   return 'goal';
 }
-function arrive(now){
+function arrive(now,forced){
   const s=shot, end=shotPos(1), arrival=s.t0+s.T*1000;
+  if(vs&&vs.opp&&s.by==='you'&&!forced){
+    // the other phone decides this kick; wait for its answer
+    if(vs.result){forced=vs.result;}
+    else{ball.X=end.X;ball.Y=end.Y;ball.Z=0;phase='vsHold';vs.holdAt=now;hud();return;}
+  }
   const pose=poseAt(keeper,arrival);
-  const out=resolve(end.X,end.Y,pose);
+  const out=forced||resolve(end.X,end.Y,pose);
+  if(vs&&vs.opp&&s.by!=='you'){
+    const k=keeper;
+    vsSend('result',{k:kicksDone(),m:vs.match,out,dive:(k.dove&&k.tap)?{X:k.tap.X,Y:k.tap.Y,rel:Math.round(k.t0-s.t0)}:null});
+  }
   // exit velocity from the flight curve
   let vx=(s.Xt-s.C*Math.PI)/s.T, vy=((s.Yt-BR)-s.lift*Math.PI)/s.T, vz=-SPOT/s.T;
   let net=false;
@@ -546,9 +608,10 @@ cv.addEventListener('pointerdown',e=>{
   if(phase==='aim'){
     dragging=true; pts=[p]; trail=null;
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
-  }else if((phase==='cpuReady'||phase==='cpuFlight')&&!keeper.dove){
+  }else if((phase==='cpuReady'||phase==='cpuFlight'||phase==='vsKeep')&&!keeper.dove){
     const X=(p.x-cx)*CAMZ/f, Y=CAMH-(p.y-hy)*CAMZ/f;
     keeper.tap={X,Y}; startDive(keeper,X,Y,p.t,360); hint('');
+    vsAfterTap();
   }
 });
 ['touchstart','touchmove','touchend'].forEach(t=>cv.addEventListener(t,e=>{if(e.cancelable)e.preventDefault();},{passive:false}));
@@ -562,9 +625,9 @@ function endDrag(e){
 cv.addEventListener('pointerup',endDrag);
 cv.addEventListener('pointercancel',()=>{dragging=false;pts=[];});
 window.addEventListener('keydown',e=>{
-  if((phase==='cpuReady'||phase==='cpuFlight')&&!keeper.dove){
+  if((phase==='cpuReady'||phase==='cpuFlight'||phase==='vsKeep')&&!keeper.dove){
     const m={ArrowLeft:[-2.8,1.0],ArrowRight:[2.8,1.0],ArrowUp:[0,2.2],ArrowDown:[0,0.5]}[e.key];
-    if(m){e.preventDefault();keeper.tap={X:m[0],Y:m[1]};startDive(keeper,m[0],m[1],performance.now(),360);hint('');}
+    if(m){e.preventDefault();keeper.tap={X:m[0],Y:m[1]};startDive(keeper,m[0],m[1],performance.now(),360);hint('');vsAfterTap();}
   }
 });
 
@@ -577,11 +640,264 @@ $('start').addEventListener('click',newTournament);
 $('reroll').addEventListener('click',()=>{let t;do{t=pick(TEAMS);}while(t===myTeam);myTeam=t;drawBracket();buildCrowd();showMenuTeam();hud();});
 $('kick').addEventListener('click',startMatch);
 $('again').addEventListener('click',()=>{
+  if(endAction==='rematch'){vsRematch();return;}
   if(endAction==='next'){stageIdx++;showIntro();}
   else if(endAction==='retry'){newTournament();}
   else{newTournament();}
 });
-$('change').addEventListener('click',()=>{['end','intro'].forEach(id=>$(id).hidden=true);$('menu').hidden=false;phase='menu';score={y:[],c:[]};drawBracket();buildCrowd();resetBall();keeper=newKeeper('cpu');showMenuTeam();hud();showRecord();});
+function goMenu(){
+  vsLeave();
+  ['end','intro','vs','lost'].forEach(id=>$(id).hidden=true);$('menu').hidden=false;phase='menu';hint('');score={y:[],c:[]};drawBracket();buildCrowd();resetBall();keeper=newKeeper('cpu');showMenuTeam();hud();showRecord();
+}
+$('change').addEventListener('click',goMenu);
+
+
+/* ---------- play a friend: two phones linked with Supabase Realtime ---------- */
+const SB_URL='https://akekyogbydbxbjaiqjws.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFrZWt5b2dieWRieGJqYWlxandzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4ODAwNzQsImV4cCI6MjEwNTQ1NjA3NH0.3gd0NRmYzrdcPGy1Km6bX8rDnD0BDOIXmkatYvMFv-Y';
+const SB_JS='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
+let sbClient=null, sbLoading=null;
+function loadSB(){
+  if(sbClient) return Promise.resolve(sbClient);
+  if(window.__sbTest){sbClient=window.__sbTest;return Promise.resolve(sbClient);}
+  if(!sbLoading) sbLoading=new Promise((res,rej)=>{
+    const s=document.createElement('script'); s.src=SB_JS; s.async=true;
+    s.onload=()=>{try{sbClient=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});res(sbClient);}catch(e){sbLoading=null;rej(e);}};
+    s.onerror=()=>{sbLoading=null;s.remove();rej(new Error('load'));};
+    document.head.appendChild(s);
+  });
+  return sbLoading;
+}
+const kicksDone=()=>score.y.length+score.c.length;
+const teamByCode=c=>TEAMS.find(t=>t.code===c)||TEAMS[0];
+function oppLabel(){return vs&&vs.opp&&vs.opp.code===myTeam.code?'your friend':opp().code;}
+function vsIAmFirst(){return !!vs&&((vs.role==='host')===(vs.match%2===0));}
+function vsMyTurn(){return vsIAmFirst()?score.y.length===score.c.length:score.y.length<score.c.length;}
+function vsView(which){['vsHome','vsMade','vsJoin'].forEach(id=>$(id).hidden=id!==which);}
+function vsStatusText(id,text,err){const el=$(id);el.textContent=text;el.classList.toggle('err',!!err);}
+function vsClearTimers(){if(!vs)return;['helloTimer','findTimer','lostTimer','introTimer'].forEach(k=>{clearTimeout(vs[k]);clearInterval(vs[k]);vs[k]=null;});}
+function vsTeardown(){
+  if(!vs) return;
+  vsClearTimers();
+  const ch=vs.ch; vs=null;
+  if(ch){try{ch.untrack();}catch(_){} try{sbClient.removeChannel(ch);}catch(_){}}
+}
+function vsLeave(){
+  if(vs&&vs.ch&&vs.oppId) vsSend('bye',{});
+  vsTeardown();
+}
+function vsSend(type,data){
+  if(!vs||!vs.ch) return;
+  const ch=vs.ch, payload={...data,type,from:vs.id};
+  let tries=0;
+  const go=()=>{
+    if(!vs||vs.ch!==ch) return;
+    let r; try{r=ch.send({type:'broadcast',event:'m',payload});}catch(e){r=Promise.resolve('error');}
+    Promise.resolve(r).then(x=>{if(x!=='ok'&&++tries<4) setTimeout(go,400*tries);},()=>{if(++tries<4) setTimeout(go,400*tries);});
+  };
+  go();
+}
+function vsOpen(role,code){
+  vsTeardown();
+  const id=Math.random().toString(36).slice(2,10);
+  vs={role,code,id,opp:null,oppId:null,match:0,started:false,ch:null,result:null,pendingShot:null,holdAt:0,holdHint:0};
+  const mine=vs, sid=role==='host'?'vsMadeStatus':'vsJoinStatus';
+  vsStatusText(sid,role==='host'?'Getting ready…':`Looking for game ${code}…`);
+  loadSB().then(sb=>{
+    if(vs!==mine) return;
+    const ch=sb.channel('brooks-shootout-'+code,{config:{broadcast:{self:false,ack:true},presence:{key:id,enabled:true}}});
+    vs.ch=ch;
+    ch.on('broadcast',{event:'m'},msg=>{if(vs===mine) vsMsg(msg&&msg.payload||{});});
+    ch.on('presence',{event:'sync'},()=>{if(vs===mine) vsPresence();});
+    ch.subscribe(st=>{if(vs===mine) vsChannelStatus(st);});
+  },()=>{
+    if(vs!==mine) return;
+    vsTeardown();
+    vsStatusText(sid,'Can’t connect right now. Check the phone is online and try again.',true);
+    if(role==='host') $('vsCode').textContent='----';
+  });
+}
+function vsChannelStatus(st){
+  if(st==='SUBSCRIBED'){
+    try{vs.ch.track({role:vs.role});}catch(_){}
+    if(vs.started){vsPresence();return;}
+    if(vs.role==='host') vsStatusText('vsMadeStatus','Waiting for the other phone to join…');
+    else if(!vs.helloTimer){
+      const hello=()=>vsSend('hello',{team:myTeam.code});
+      hello(); vs.helloTimer=setInterval(hello,1500);
+      vs.findTimer=setTimeout(()=>{
+        if(!vs||vs.started) return;
+        const c=vs.code; vsTeardown();
+        vsStatusText('vsJoinStatus',`Couldn’t find game ${c}. Check the number on the other phone and try again.`,true);
+      },10000);
+    }
+  }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){
+    if(vs.started){vsMaybeLost();return;}
+    const host=vs.role==='host'; vsTeardown();
+    vsStatusText(host?'vsMadeStatus':'vsJoinStatus','Can’t connect right now. Check the phone is online and try again.',true);
+  }
+}
+function vsPresence(){
+  if(!vs||!vs.started||!vs.oppId||!vs.ch) return;
+  let st={}; try{st=vs.ch.presenceState()||{};}catch(_){}
+  if(st[vs.oppId]&&st[vs.oppId].length){vs.seenOpp=true;vsBackOnline();}
+  else if(vs.seenOpp) vsMaybeLost();
+}
+function vsMaybeLost(){
+  if(!vs||vs.lostTimer) return;
+  if(phase!=='over') hint('The other phone dropped out. Waiting for it…');
+  vs.lostTimer=setTimeout(()=>vsLost('gone'),8000);
+}
+function vsBackOnline(){
+  if(!vs||!vs.lostTimer) return;
+  clearTimeout(vs.lostTimer); vs.lostTimer=null;
+  vsPhaseHint();
+}
+function vsPhaseHint(){
+  if(phase==='aim') hint('Swipe to shoot');
+  else if(phase==='vsKeep') hint(keeper&&keeper.dove?'':`Waiting for ${oppLabel()} to shoot. Tap the goal to dive.`);
+  else hint('');
+}
+function vsLost(why){
+  if(!vs) return;
+  vsTeardown();
+  phase='over'; hint('');
+  ['menu','end','intro','vs'].forEach(id=>$(id).hidden=true);
+  $('lostTitle').textContent=why==='left'?'Game over':'Lost connection';
+  $('lostText').textContent=why==='left'?'The other phone left the game.':'We lost touch with the other phone. Check both phones are online, then make a new game.';
+  $('lost').hidden=false; $('lostOk').focus();
+}
+function vsMsg(p){
+  if(!vs||!p||p.from===vs.id) return;
+  if(p.to&&p.to!==vs.id) return;
+  if(p.type==='hello'&&vs.role==='host'){
+    if(!vs.oppId){vs.oppId=p.from;vs.opp=teamByCode(p.team);vsSend('start',{to:p.from,team:myTeam.code});vsBegin();}
+    else if(vs.oppId===p.from) vsSend('start',{to:p.from,team:myTeam.code});
+    else vsSend('full',{to:p.from});
+    return;
+  }
+  if(p.type==='start'&&vs.role==='guest'){
+    if(!vs.started){vs.oppId=p.from;vs.opp=teamByCode(p.team);vsBegin();}
+    return;
+  }
+  if(p.type==='full'&&vs.role==='guest'&&!vs.started){
+    vsTeardown(); vsStatusText('vsJoinStatus','That game already has two players. Ask for a new number.',true); return;
+  }
+  if(!vs.started||p.from!==vs.oppId) return;
+  if(p.type==='bye'){vsLost('left');return;}
+  if(p.type==='rematch'){if(phase==='over'&&p.m===vs.match+1){vs.match=p.m;vsRestart();}return;}
+  if(p.m!==vs.match) return;
+  if(p.type==='shot'){
+    if(p.k!==kicksDone()||vsMyTurn()) return;
+    if(phase==='vsKeep') vsGotShot(p);
+    else if(phase==='after'||phase==='intro') vs.pendingShot=p;
+    return;
+  }
+  if(p.type==='dive'||p.type==='result'){
+    if(p.k!==kicksDone()||!shot||shot.by!=='you') return;
+    const d=p.type==='dive'?p:p.dive;
+    if(d&&!keeper.dove){keeper.tap={X:d.X,Y:d.Y};startDive(keeper,d.X,d.Y,shot.t0+d.rel,360);}
+    if(p.type==='result'){
+      if(phase==='vsHold') arrive(performance.now(),p.out);
+      else if(phase==='flight') vs.result=p.out;
+    }
+  }
+}
+function vsGotShot(p){
+  hint('');
+  launch('cpu',p.Xt,p.Yt,p.C,p.T);
+  if(keeper.dove&&keeper.tap) vsSend('dive',{k:p.k,m:vs.match,X:keeper.tap.X,Y:keeper.tap.Y,rel:Math.round(keeper.t0-shot.t0)});
+}
+function vsAfterTap(){
+  if(!vs||!vs.opp) return;
+  if(phase==='cpuFlight'&&shot&&keeper.tap) vsSend('dive',{k:kicksDone(),m:vs.match,X:keeper.tap.X,Y:keeper.tap.Y,rel:Math.round(keeper.t0-shot.t0)});
+}
+function vsBegin(){
+  vs.started=true;
+  clearInterval(vs.helloTimer); clearTimeout(vs.findTimer); vs.helloTimer=vs.findTimer=null;
+  $('vs').hidden=true; $('menu').hidden=true;
+  vsRestart();
+  vsPresence();
+}
+function vsRestart(){
+  score={y:[],c:[]}; vs.pendingShot=null; vs.result=null;
+  phase='intro'; hint(''); resetBall(); keeper=newKeeper('cpu'); buildCrowd(); hud();
+  $('introStage').textContent=vs.match?`Rematch ${vs.match}`:'Friend match';
+  $('path').hidden=true;
+  $('introA').innerHTML=teamHTML(myTeam); $('introB').innerHTML=teamHTML(opp());
+  $('kick').hidden=false; $('kick').disabled=true;
+  $('kick').textContent=vsIAmFirst()?'You shoot first':`${opp().name} shoots first`;
+  ['end','lost'].forEach(id=>$(id).hidden=true); $('intro').hidden=false;
+  clearTimeout(vs.introTimer);
+  vs.introTimer=setTimeout(()=>{if(!vs) return; $('intro').hidden=true; nextTurn();},2600);
+}
+function vsNextTurn(){
+  const w=winner();
+  if(w){vsFinish(w);return;}
+  resetBall();
+  const yours=vsMyTurn();
+  keeper=newKeeper(yours?'cpu':'you');
+  vs.result=null; vs.holdAt=0; vs.holdHint=0;
+  if(yours){
+    phase='aim';
+    hint(firstAim?'Swipe up from the ball to shoot. Faster goes higher; curve your swipe to bend it.':'Swipe to shoot');
+  }else{
+    phase='vsKeep';
+    hint(`Waiting for ${oppLabel()} to shoot. Tap the goal to dive.`);
+  }
+  if(vs.lostTimer) hint('The other phone dropped out. Waiting for it…');
+  hud();
+  const p=vs.pendingShot; vs.pendingShot=null;
+  if(!yours&&p&&p.k===kicksDone()&&p.m===vs.match) vsGotShot(p);
+}
+function vsFinish(w){
+  phase='over'; hint('');
+  const yg=cnt(score.y),cg=cnt(score.c), sd=Math.max(score.y.length,score.c.length)>5?' after sudden death':'';
+  const same=vs.opp.code===myTeam.code;
+  const me=same?'You':myTeam.name, them=same?'Your friend':vs.opp.name;
+  if(w==='y'){
+    $('endTitle').textContent='You win!';
+    $('endText').textContent=`${me} beat ${them} ${yg}–${cg}${sd}.`;
+    crowdJump=performance.now()+400;
+  }else{
+    $('endTitle').textContent=same?'Your friend wins':`${vs.opp.name} wins`;
+    $('endText').textContent=`${them} beat ${same?'you':me} ${cg}–${yg}${sd}.`;
+  }
+  $('again').textContent='Rematch'; $('change').textContent='Back to menu'; endAction='rematch';
+  setTimeout(()=>{if(phase==='over'&&vs&&$('lost').hidden){$('end').hidden=false;$('again').focus();}},400);
+}
+function vsRematch(){
+  if(!vs||!vs.ch){vsLost('gone');return;}
+  vs.match++;
+  vsSend('rematch',{m:vs.match});
+  vsRestart();
+}
+$('vsOpen').addEventListener('click',()=>{
+  $('vsTeam').innerHTML=teamHTML(myTeam);
+  vsView('vsHome'); $('menu').hidden=true; $('vs').hidden=false; $('vsMake').focus();
+});
+$('vsBack').addEventListener('click',()=>{$('vs').hidden=true;$('menu').hidden=false;});
+$('vsMake').addEventListener('click',()=>{
+  const code=String(1000+Math.floor(Math.random()*9000));
+  $('vsCode').textContent=code; vsView('vsMade'); vsOpen('host',code);
+});
+$('vsJoinOpen').addEventListener('click',()=>{
+  vsView('vsJoin'); $('vsCodeIn').value=''; vsStatusText('vsJoinStatus','');
+  try{$('vsCodeIn').focus();}catch(_){}
+});
+$('vsCodeIn').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4);});
+$('vsCodeIn').addEventListener('keydown',e=>{if(e.key==='Enter') $('vsJoinGo').click();});
+$('vsJoinGo').addEventListener('click',()=>{
+  const code=$('vsCodeIn').value.replace(/\D/g,'');
+  if(code.length!==4){vsStatusText('vsJoinStatus','Type all 4 numbers.',true);return;}
+  if(vs&&vs.code===code&&!vs.started) return;
+  try{$('vsCodeIn').blur();}catch(_){}
+  vsOpen('guest',code);
+});
+$('vsCancel1').addEventListener('click',()=>{vsTeardown();vsView('vsHome');});
+$('vsCancel2').addEventListener('click',()=>{vsTeardown();vsView('vsHome');});
+$('lostOk').addEventListener('click',goMenu);
+window.addEventListener('pagehide',()=>{if(vs&&vs.started) vsLeave();});
 
 /* drawing */
 function line3(pts3,w){
@@ -798,6 +1114,12 @@ function drawOverlay(now){
     ctx.beginPath(); ctx.arc(bp.x,bp.y,r*(1.7+0.3*pulse),0,Math.PI*2); ctx.stroke();
     ctx.globalAlpha=1;
   }
+  if(phase==='vsKeep'){
+    const pulse=reduce?0.5:(Math.sin(now/300)+1)/2;
+    ctx.strokeStyle=C.cpu; ctx.globalAlpha=0.3+0.4*pulse; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(bp.x,bp.y,r*(1.8+0.25*pulse),0,Math.PI*2); ctx.stroke();
+    ctx.globalAlpha=1;
+  }
   if(phase==='cpuReady'){
     const total=kickAt-(keeper.readyAt||(keeper.readyAt=now));
     const u=clamp(1-(kickAt-now)/Math.max(total,1),0,1);
@@ -805,8 +1127,8 @@ function drawOverlay(now){
     ctx.beginPath(); ctx.arc(bp.x,bp.y,r*1.9,-Math.PI/2,-Math.PI/2+u*Math.PI*2); ctx.stroke();
   }
   // shirt of the player taking the kick
-  if(phase==='aim'||phase==='flight'||phase==='cpuReady'||phase==='cpuFlight'){
-    const mine=phase==='aim'||phase==='flight', t=mine?myTeam:opp();
+  if(phase==='aim'||phase==='flight'||phase==='cpuReady'||phase==='cpuFlight'||phase==='vsKeep'||phase==='vsHold'){
+    const mine=phase==='aim'||phase==='flight'||phase==='vsHold', t=mine?myTeam:opp();
     const k=kickerOf(t,mine?score.y.length:score.c.length);
     drawShirt(14,12,Math.min(84,W*0.2),t.c1,t.c2,k.name,k.num);
   }
@@ -836,6 +1158,10 @@ function frame(now){
     if(u>=1) arrive(now);
     else{const q=shotPos(u);ball.X=q.X;ball.Y=q.Y;ball.Z=q.Z;ball.spin+=dt*18;}
   }
+  if(phase==='vsHold'&&vs){
+    if(now-vs.holdAt>1500&&!vs.holdHint){vs.holdHint=1;hint(`Waiting for ${oppLabel()}…`);}
+    if(now-vs.holdAt>12000) vsLost('quiet');
+  }
   if(phase==='after'&&phys){
     const b=phys;
     b.vy-=9.8*dt; b.X+=b.vx*dt; b.Y+=b.vy*dt; b.Z+=b.vz*dt;
@@ -862,6 +1188,7 @@ function frame(now){
   }catch(err){ if(!window.__drawErr){window.__drawErr=1;console.error(err);} }
   requestAnimationFrame(frame);
 }
+if(window.__sbTest) window.__dbg=()=>({phase,y:score.y.slice(),c:score.c.slice(),dove:!!(keeper&&keeper.dove),shot:shot&&{by:shot.by,Xt:shot.Xt,Yt:shot.Yt},vs:vs&&{role:vs.role,match:vs.match,started:vs.started}});
 drawBracket(); keeper=newKeeper('cpu'); buildCrowd();
 resize(); showMenuTeam(); hud(); showRecord();
 requestAnimationFrame(frame);
